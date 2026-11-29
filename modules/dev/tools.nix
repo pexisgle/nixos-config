@@ -70,5 +70,6 @@
     antigravity-cli
     dsh
     deepseek-harness-desktop
+    mistral-vibe
   ];
 }
