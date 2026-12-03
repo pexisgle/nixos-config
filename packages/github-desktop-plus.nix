@@ -19,16 +19,16 @@
 }:
 
 let
-  version = "3.7.1.0";
+  version = "3.7.2.0";
   rev = "v${version}";
 
   # The fork pins this in package.json and app/.npmrc; its CI fails a release on any other.
   electron = electron_44;
 
   # Named hashes are the targets of scripts/update-github-desktop-plus.sh.
-  srcHash = "sha256-Y4AurcHyJuhjQZPt1m90V+x7HtDWkS9d7f/06k1Hr4c=";
-  rootNpmHash = "sha256-eB4jlENeT+kOa/HgSAoDn8qer5IIgokCwV3civ//nc0=";
-  appNpmHash = "sha256-0F+2MHTOGKTfnFlFz5k1iR2n5tdrJrzjwSUf7IUAJv8=";
+  srcHash = "sha256-fnS/7hiypFHKxcOJhqmuNY8fKitq+2tAMVyVnUi1XlE=";
+  rootNpmHash = "sha256-n0YP6vpa3DctdnEc0kiagxvQuRn7BQ8gBddRo7NhC9o=";
+  appNpmHash = "sha256-nOXM+isAmNL01JWhVVX+gZnuw7IqifRRL+t5Dg4C0Mc=";
 
   src = fetchFromGitHub {
     owner = "pol-rivero";
@@ -72,7 +72,7 @@ stdenv.mkDerivation {
 
   env = {
     # The Nix source has no .git, so the build reads the SHA from here instead.
-    CIRCLE_SHA1 = "5c56be59d19c4621df986ea9cc33c9bd4f285cf1";
+    CIRCLE_SHA1 = "5d425cd4743b89ea9cf9c6e365efb8f649694360";
     ELECTRON_SKIP_BINARY_DOWNLOAD = "1";
     APP_VERSION = version;
     # Nix replaces the fork's packaging and signing.
