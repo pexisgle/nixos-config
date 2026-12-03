@@ -11,6 +11,9 @@
 
   wsl.wslConf.fileServer.enabled = true;
 
+  # nh os switch はホスト名で nixosConfigurations を選ぶため flake 名と揃える
+  networking.hostName = "pexisgle-wsl";
+
   users.users.pexisgle = {
     isNormalUser = true;
     uid = 1000;
@@ -31,26 +34,6 @@
       PermitRootLogin = "no";
     };
   };
-
-  fileSystems."/mnt/physical-nixos" = {
-    device = "/dev/disk/by-uuid/a7cffbc2-4981-4da9-a86e-b04e8529464d";
-    fsType = "ext4";
-    options = [ "nofail" ];
-  };
-
-  environment.shellInit = ''
-    if ! /run/current-system/sw/bin/mountpoint -q /mnt/physical-nixos 2>/dev/null; then
-      if [ -x /mnt/c/Windows/System32/schtasks.exe ]; then
-        /mnt/c/Windows/System32/schtasks.exe /run /tn WSL_Mount_NixOS >/dev/null 2>&1
-        for _i in $(seq 1 30); do
-          if /run/current-system/sw/bin/mountpoint -q /mnt/physical-nixos 2>/dev/null; then
-            break
-          fi
-          sleep 0.1
-        done
-      fi
-    fi
-  '';
 
   nix.settings.experimental-features = [
     "nix-command"
