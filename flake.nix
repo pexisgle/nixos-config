@@ -89,6 +89,13 @@
           chatgpt = inputs.llm-agents.packages.${final.stdenv.hostPlatform.system}.chatgpt.override {
             commandLineArgs = "--ozone-platform=wayland --enable-wayland-ime";
           };
+          claude-code = inputs.llm-agents.packages.${final.stdenv.hostPlatform.system}.claude-code;
+          claude-desktop =
+            inputs.llm-agents.packages.${final.stdenv.hostPlatform.system}.claude-desktop.override
+              {
+                commandLineArgs = "--ozone-platform=wayland --enable-wayland-ime";
+              };
+          t3code = inputs.llm-agents.packages.${final.stdenv.hostPlatform.system}.t3code;
           # Electron が system の glib/gobject を先に読み込み、sharp の prebuilt
           # libvips が内蔵する glib/gobject と衝突して画像デコードで SIGSEGV する。
           # sharp のネイティブアドオンだけ nixpkgs の libvips でビルドし直し、

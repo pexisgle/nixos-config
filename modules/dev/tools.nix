@@ -16,18 +16,6 @@
     MimeType=x-scheme-handler/antigravity;
   '';
 
-  # A second launcher that authenticates through the local gcloud ADC instead
-  # of the interactive Google login. Antigravity reads these variables itself.
-  xdg.desktopEntries.antigravity-adc = {
-    name = "Antigravity (ADC)";
-    comment = "Google Antigravity with GCP ADC";
-    exec = "env AGY_ADC_AUTH=true GOOGLE_CLOUD_QUOTA_PROJECT=pexisgle GOOGLE_CLOUD_LOCATION=global ${pkgs.antigravity}/bin/antigravity %U";
-    icon = "antigravity";
-    terminal = false;
-    type = "Application";
-    categories = [ "Development" ];
-  };
-
   home.packages = with pkgs; [
     kitty
     tmux
@@ -71,5 +59,9 @@
     dsh
     deepseek-harness-desktop
     mistral-vibe
+    claude-code
+    claude-desktop
+    t3code
+    t3code.desktop
   ];
 }
