@@ -40,25 +40,14 @@ log "Updating github-desktop-plus to $LATEST_VERSION..."
 TMP_DIR=$(mktemp -d)
 trap 'rm -rf "$TMP_DIR"' EXIT
 
-log "Cloning repository for yarn lock hash calculation..."
+log "Cloning repository for npm lock hash calculation..."
 git clone --depth 1 --branch "$LATEST_TAG" https://github.com/pol-rivero/github-desktop-plus.git "$TMP_DIR/repo"
 
-# 3.6.12.0 moved the root, app, and vendor packages from yarn to npm, so the
-# lockfiles hashed below no longer exist. packages/github-desktop-plus.nix still
-# builds from yarn: hold the pinned version and report it instead of failing
-# every scheduled run.
-if [[ ! -f "$TMP_DIR/repo/yarn.lock" || ! -f "$TMP_DIR/repo/app/yarn.lock" ]]; then
-  note="github-desktop-plus $LATEST_VERSION ships no yarn.lock (the fork moved to npm); keeping $CURRENT_VERSION. Following this release needs an npm port of packages/github-desktop-plus.nix."
-  warn "$note"
-  printf '::warning title=github-desktop-plus held at %s::%s\n' "$CURRENT_VERSION" "$note"
-  if [[ -n "${GITHUB_STEP_SUMMARY:-}" ]]; then
-    {
-      echo "### github-desktop-plus held at $CURRENT_VERSION"
-      echo
-      echo "$note"
-    } >> "$GITHUB_STEP_SUMMARY"
-  fi
-  exit 0
+# 3.6.12.0 moved the fork from yarn to npm, so there is one lockfile per built
+# tree (root build tooling and app/) instead of yarn.lock files.
+if [[ ! -f "$TMP_DIR/repo/package-lock.json" || ! -f "$TMP_DIR/repo/app/package-lock.json" ]]; then
+  err "github-desktop-plus $LATEST_TAG ships an unexpected lockfile layout; packages/github-desktop-plus.nix expects package-lock.json and app/package-lock.json."
+  exit 1
 fi
 
 log "Prefetching git repository..."
@@ -69,29 +58,25 @@ PREFETCH_JSON=$(nix shell --inputs-from . nixpkgs#nix-prefetch-git --command nix
 SRC_HASH=$(echo "$PREFETCH_JSON" | jq -r .hash)
 log "Git source hash: $SRC_HASH"
 
-# The fork's lockfiles may pin @electron/* tarballs to Microsoft's 1ES feed,
-# which prefetch-yarn-deps cannot fetch. Rewrite those URLs to the public
-# registry first; packages/github-desktop-plus.nix performs the same rewrite.
-# Keep this sed in sync with the package definition.
-log "Rewriting Microsoft feed URLs in yarn.lock to registry.npmjs.org..."
-for lock in "$TMP_DIR/repo/yarn.lock" "$TMP_DIR/repo/app/yarn.lock"; do
-  if [[ -f "$lock" ]]; then
-    sed -i -E 's|https://[A-Za-z0-9.-]*\.pkgs\.visualstudio\.com/[^[:space:]]*/registry/|https://registry.npmjs.org/|g' "$lock"
-  fi
-done
+# One prefetched npm cache per lockfile, matching the two fetchNpmDeps calls in
+# the package definition. prefetch-npm-deps prints the store path it wrote; the
+# hash is that path's hash, not the output of hashing the tree.
+npm_hash() {
+  local dir="$1"
+  rm -rf "$TMP_DIR/cache"
+  nix shell --inputs-from . nixpkgs#prefetch-npm-deps --command \
+    prefetch-npm-deps "$dir/package-lock.json" "$TMP_DIR/cache" >/dev/null
+  nix hash path "$TMP_DIR/cache"
+}
 
-log "Calculating root yarn.lock hash..."
-ROOT_YARN_OUTPUT=$(nix shell --inputs-from . nixpkgs#prefetch-yarn-deps --command prefetch-yarn-deps "$TMP_DIR/repo/yarn.lock")
-ROOT_YARN_BASE32=$(echo "$ROOT_YARN_OUTPUT" | grep -v 'ignoring lockfile entry' | tr -d '[:space:]')
-ROOT_YARN_HASH=$(nix hash convert --to sri --hash-algo sha256 "$ROOT_YARN_BASE32")
+log "Calculating root package-lock.json hash..."
+ROOT_NPM_HASH=$(npm_hash "$TMP_DIR/repo")
 
-log "Calculating app/yarn.lock hash..."
-APP_YARN_OUTPUT=$(nix shell --inputs-from . nixpkgs#prefetch-yarn-deps --command prefetch-yarn-deps "$TMP_DIR/repo/app/yarn.lock")
-APP_YARN_BASE32=$(echo "$APP_YARN_OUTPUT" | grep -v 'ignoring lockfile entry' | tr -d '[:space:]')
-APP_YARN_HASH=$(nix hash convert --to sri --hash-algo sha256 "$APP_YARN_BASE32")
+log "Calculating app/package-lock.json hash..."
+APP_NPM_HASH=$(npm_hash "$TMP_DIR/repo/app")
 
-log "Root yarn hash: $ROOT_YARN_HASH"
-log "App yarn hash:  $APP_YARN_HASH"
+log "Root npm hash: $ROOT_NPM_HASH"
+log "App npm hash:  $APP_NPM_HASH"
 
 log "Updating $PKG_NIX..."
 # Update version
@@ -100,8 +85,12 @@ sed -i -E "s|version = \".*\";|version = \"${LATEST_VERSION}\";|" "$PKG_NIX"
 # Update source hash
 sed -i -E "s|srcHash = \"sha256-.*\";|srcHash = \"${SRC_HASH}\";|" "$PKG_NIX"
 
-# Update yarn lock hashes (named bindings at the top of the let block)
-sed -i -E "s|rootYarnHash = \"sha256-.*\";|rootYarnHash = \"${ROOT_YARN_HASH}\";|" "$PKG_NIX"
-sed -i -E "s|appYarnHash = \"sha256-.*\";|appYarnHash = \"${APP_YARN_HASH}\";|" "$PKG_NIX"
+# The build embeds the commit SHA because the Nix source has no .git.
+REV=$(echo "$PREFETCH_JSON" | jq -r .rev)
+sed -i -E "s|CIRCLE_SHA1 = \"[a-f0-9]*\";|CIRCLE_SHA1 = \"${REV}\";|" "$PKG_NIX"
+
+# Update npm lock hashes (named bindings at the top of the let block)
+sed -i -E "s|rootNpmHash = \"sha256-.*\";|rootNpmHash = \"${ROOT_NPM_HASH}\";|" "$PKG_NIX"
+sed -i -E "s|appNpmHash = \"sha256-.*\";|appNpmHash = \"${APP_NPM_HASH}\";|" "$PKG_NIX"
 
 log "Successfully updated github-desktop-plus to $LATEST_VERSION"

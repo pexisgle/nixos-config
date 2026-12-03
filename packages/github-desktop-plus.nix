@@ -1,131 +1,218 @@
 {
   lib,
+  stdenv,
   fetchFromGitHub,
-  fetchYarnDeps,
-  github-desktop,
+  fetchNpmDeps,
+  nodejs,
+  electron_44,
   git,
   git-lfs,
-  runCommand,
+  curl,
+  gnome-keyring,
+  libsecret,
+  copyDesktopItems,
+  makeDesktopItem,
+  makeWrapper,
+  node-gyp,
+  pkg-config,
+  python3,
 }:
 
 let
-  version = "3.6.11.0";
+  version = "3.7.1.0";
+  rev = "v${version}";
+
+  # The fork pins this in package.json and app/.npmrc; its CI fails a release on any other.
+  electron = electron_44;
 
   # Named hashes are the targets of scripts/update-github-desktop-plus.sh.
-  srcHash = "sha256-XUNhUSkUqfyN2cuohg+P+2BOx9ooYMRWv/EWhmUCYdY=";
-  rootYarnHash = "sha256-XW9tCm8MDk2H60Q45ixBm9O+TJfvmlSxmZDj1l/ABJc=";
-  appYarnHash = "sha256-f36L9N73gBGPDZzYZxNuY8HuK+4Olg7HnuZMr24uw70=";
+  srcHash = "sha256-Y4AurcHyJuhjQZPt1m90V+x7HtDWkS9d7f/06k1Hr4c=";
+  rootNpmHash = "sha256-eB4jlENeT+kOa/HgSAoDn8qer5IIgokCwV3civ//nc0=";
+  appNpmHash = "sha256-0F+2MHTOGKTfnFlFz5k1iR2n5tdrJrzjwSUf7IUAJv8=";
 
-  customSrc = fetchFromGitHub {
+  src = fetchFromGitHub {
     owner = "pol-rivero";
     repo = "github-desktop-plus";
-    rev = "v${version}";
-
+    inherit rev;
     fetchSubmodules = true;
-
     hash = srcHash;
   };
 
-  # The fork's lockfiles may point at Microsoft's 1ES feed, which fetchYarnDeps
-  # cannot fetch. Keep this sed in sync with the update script.
-  patchedLocks = runCommand "github-desktop-plus-yarn-locks" { } ''
-    mkdir -p $out/app
-    cp -f ${customSrc}/yarn.lock $out/yarn.lock
-    cp -f ${customSrc}/app/yarn.lock $out/app/yarn.lock
-    sed -i -E \
-      's|https://[A-Za-z0-9.-]*\.pkgs\.visualstudio\.com/[^[:space:]]*/registry/|https://registry.npmjs.org/|g' \
-      $out/yarn.lock $out/app/yarn.lock
+  # Root build tooling and app/ (what ships) each keep their own lockfile.
+  rootNpmDeps = fetchNpmDeps {
+    name = "github-desktop-plus-root-npm-deps";
+    inherit src;
+    hash = rootNpmHash;
+  };
+
+  appNpmDeps = fetchNpmDeps {
+    name = "github-desktop-plus-app-npm-deps";
+    src = "${src}/app";
+    hash = appNpmHash;
+  };
+in
+stdenv.mkDerivation {
+  pname = "github-desktop-plus";
+  inherit version src;
+
+  nativeBuildInputs = [
+    copyDesktopItems
+    makeWrapper
+    nodejs
+    git
+    pkg-config
+    python3
+  ];
+
+  buildInputs = [
+    curl
+    gnome-keyring
+    libsecret
+  ];
+
+  env = {
+    # The Nix source has no .git, so the build reads the SHA from here instead.
+    CIRCLE_SHA1 = "5c56be59d19c4621df986ea9cc33c9bd4f285cf1";
+    ELECTRON_SKIP_BINARY_DOWNLOAD = "1";
+    APP_VERSION = version;
+    # Nix replaces the fork's packaging and signing.
+    DESKTOP_SKIP_PACKAGE = "1";
+    # Native addons must target Electron's ABI, not Node's.
+    npm_config_nodedir = electron.headers;
+    npm_config_foreground_scripts = "true";
+    npm_config_offline = "true";
+    npm_config_progress = "false";
+    # Skips Playwright's ffmpeg download, which the fork treats as non-fatal.
+    OFFLINE = "1";
+    # Stripping an Electron app this large dominates the build.
+    dontStrip = "1";
+  };
+
+  postPatch = ''
+    # Neither guard holds in the sandbox: Nix replaces dugite's bundled Git
+    # (so there is no libcurl to rewrite) and its absolute store paths are
+    # exactly what the relocatable-symlink check rejects.
+    echo "export function removeCurlVersionRequirements(_gitDir: string): void {}" \
+      > script/remove-curl-version-requirements.ts
+    echo "export function assertRelocatableSymlinks(_root: string): void {}" \
+      > script/verify-symlinks.ts
   '';
 
-  customFetchYarnDeps =
-    args:
-    let
-      isAppLock = lib.hasSuffix "app/yarn.lock" (builtins.toString args.yarnLock);
-    in
-    fetchYarnDeps (
-      args
-      // {
-        yarnLock = if isAppLock then "${patchedLocks}/app/yarn.lock" else "${patchedLocks}/yarn.lock";
-        hash = if isAppLock then appYarnHash else rootYarnHash;
-      }
-    );
+  configurePhase = ''
+    runHook preConfigure
 
-in
-(github-desktop.override {
-  fetchYarnDeps = customFetchYarnDeps;
-}).overrideAttrs
-  (oldAttrs: {
-    pname = "github-desktop-plus";
-    inherit version;
-    src = customSrc;
+    export HOME="$TMPDIR"
 
-    postPatch = (oldAttrs.postPatch or "") + ''
-      # Keep the build's lockfiles consistent with patchedLocks above, so the
-      # offline yarn cache keys match. Same sed as patchedLocks / the updater.
-      sed -i -E \
-        's|https://[A-Za-z0-9.-]*\.pkgs\.visualstudio\.com/[^[:space:]]*/registry/|https://registry.npmjs.org/|g' \
-        yarn.lock app/yarn.lock
+    installNpmDeps() {
+      local cache="$1" dir="$2" name="$3"
+      cp -r "$cache" "$TMPDIR/npm-cache-$name"
+      chmod -R u+w "$TMPDIR/npm-cache-$name"
+      export npm_config_cache="$TMPDIR/npm-cache-$name"
+      pushd "$dir"
+      # The build tooling (webpack-cli, ts-node) is a devDependency.
+      npm ci --include=dev --ignore-scripts --cpu "$(node -p 'process.arch')"
+      patchShebangs node_modules
+      popd
+    }
 
-      substituteInPlace script/build.ts \
-        --replace-fail "import { removeCurlVersionRequirements } from './remove-curl-version-requirements'" "" \
-        --replace-fail '    removeCurlVersionRequirements(gitDir)' '    // Nix replaces the bundled Git in postFixup.'
+    installNpmDeps ${rootNpmDeps} . root
+    installNpmDeps ${appNpmDeps} app app
 
-      # Upstream 3.6.7.1 added verify-symlinks which rejects non-relocatable
-      # symlinks (such as absolute Nix store paths to git-core). Stub it out.
-      if [ -f script/verify-symlinks.ts ]; then
-        echo "export function assertRelocatableSymlinks(_root: string): void {}" > script/verify-symlinks.ts
-      fi
-    '';
+    for native in keytar fs-admin desktop-trampoline windows-argv-parser desktop-notifications; do
+      pushd "app/node_modules/$native"
+      npm rebuild
+      popd
+    done
+    pushd node_modules/printenvz
+    npm rebuild
+    popd
 
-    postInstall = (oldAttrs.postInstall or "") + ''
-      # The 3.6.7.0 static-resource copy leaves absolute /build symlinks for a
-      # few gitignore aliases (e.g. Clojure.gitignore -> Leiningen.gitignore),
-      # which fail fixup's noBrokenSymlinks check once installed. The targets
-      # exist only inside the build tree, so materialize any link pointing
-      # there while /build still exists.
-      for link in $(find "$out/share/github-desktop/resources/app/static" -type l); do
-        target="$(readlink "$link")"
-        case "$target" in
-          "$NIX_BUILD_TOP"/*)
-            cp --remove-destination -f "$target" "$link"
-            ;;
-        esac
-      done
-    '';
+    # Ship the store's Git instead of dugite's downloaded build. The app sets
+    # LOCAL_GIT_DIRECTORY to this root, and dugite derives GIT_EXEC_PATH,
+    # GIT_TEMPLATE_DIR and GIT_CONFIG_SYSTEM from it.
+    gitRoot=app/node_modules/dugite/git
+    rm -rf "$gitRoot"
+    mkdir -p "$gitRoot/bin" "$gitRoot/libexec/git-core" "$gitRoot/etc" "$gitRoot/share/git-core"
+    ln -s ${git}/bin/git "$gitRoot/bin/git"
+    ln -s ${git-lfs}/bin/git-lfs "$gitRoot/bin/git-lfs"
+    for script in ${git}/libexec/git-core/*; do
+      ln -s "$script" "$gitRoot/libexec/git-core/$(basename "$script")"
+    done
+    ln -s ${git}/share/git-core/templates "$gitRoot/share/git-core/templates"
+    touch "$gitRoot/etc/gitconfig"
 
-    postFixup = (oldAttrs.postFixup or "") + ''
-      echo "Finalizing Git environment for NixOS (Corrected Paths)..."
+    runHook postConfigure
+  '';
 
-      APP_GIT_DIR=$out/share/github-desktop/resources/app/git
-      PLUS_TOOLS=$out/share/github-desktop/plus-tools
-      mkdir -p $PLUS_TOOLS
+  buildPhase = ''
+    runHook preBuild
 
-      cp $APP_GIT_DIR/libexec/git-core/git-credential-desktop $PLUS_TOOLS/ || true
-      find $APP_GIT_DIR -name "*desktop*" -exec cp {} $PLUS_TOOLS/ \;
+    export npm_config_cache="$TMPDIR/npm-cache-root"
+    npm run build:prod
 
-      rm -rf $APP_GIT_DIR
-      mkdir -p $APP_GIT_DIR/bin $APP_GIT_DIR/libexec/git-core
+    runHook postBuild
+  '';
 
-      ln -s ${git}/bin/git $APP_GIT_DIR/bin/git
-      ln -s ${git}/libexec/git-core/* $APP_GIT_DIR/libexec/git-core/
+  installPhase = ''
+    runHook preInstall
 
-      cp $PLUS_TOOLS/* $APP_GIT_DIR/libexec/git-core/
-      ln -s $APP_GIT_DIR/libexec/git-core/git-credential-desktop $APP_GIT_DIR/bin/git-credential-desktop
+    # The app sets LOCAL_GIT_DIRECTORY to <dirname of the bundled renderer>/git,
+    # so the built tree is installed as-is rather than rearranged.
+    appDir=$out/share/github-desktop-plus/resources/app
+    mkdir -p "$appDir"
+    cp -r out/. "$appDir/"
 
-      wrapProgram $out/bin/github-desktop \
-        --prefix PATH : "$APP_GIT_DIR/bin:${
-          lib.makeBinPath [
-            git
-            git-lfs
-          ]
-        }" \
-        --set GIT_EXEC_PATH "$APP_GIT_DIR/libexec/git-core" \
-        --set GIT_SSL_CAINFO "/etc/ssl/certs/ca-certificates.crt"
+    makeWrapper ${lib.getExe electron} $out/bin/github-desktop-plus \
+      --add-flag "$appDir" \
+      --prefix PATH : ${
+        lib.makeBinPath [
+          git
+          git-lfs
+        ]
+      } \
+      --add-flags \
+      "\''${NIXOS_OZONE_WL:+\''${WAYLAND_DISPLAY:+--ozone-platform-hint=auto --enable-features=WaylandWindowDecorations --enable-wayland-ime=true}}" \
+      --inherit-argv0
 
-      rm -f $out/share/icons/hicolor/512x512/apps/github-desktop.png
-      ACTUAL_ICON=$(find $out/share/github-desktop/resources/app/static -type f \( -name "*icon*.png" -o -name "*logo*.png" \) | sort | head -n 1)
-      if [ -n "$ACTUAL_ICON" ]; then
-        ln -s "$ACTUAL_ICON" $out/share/icons/hicolor/512x512/apps/github-desktop.png
-      fi
-    '';
-  })
+    for icon in "$appDir"/static/logos/*.png; do
+      install -Dm444 "$icon" -T "$out/share/icons/hicolor/$(basename "$icon" .png)/apps/github-desktop-plus.png"
+    done
+
+    runHook postInstall
+  '';
+
+  desktopItems = [
+    (makeDesktopItem {
+      name = "github-desktop-plus";
+      desktopName = "GitHub Desktop Plus";
+      genericName = "Git Client";
+      comment = "GitHub Desktop fork with advanced functionality and improvements";
+      exec = "github-desktop-plus %U";
+      icon = "github-desktop-plus";
+      mimeTypes = [
+        "x-scheme-handler/x-github-client"
+        "x-scheme-handler/x-github-desktop-auth"
+        "x-scheme-handler/x-github-desktop-dev-auth"
+      ];
+      terminal = false;
+      startupNotify = true;
+      startupWMClass = "desktop-plus";
+      categories = [ "Development" ];
+      keywords = [
+        "git"
+        "github"
+        "gitlab"
+        "bitbucket"
+      ];
+    })
+  ];
+
+  meta = {
+    description = "GitHub Desktop fork with advanced functionality and improvements";
+    homepage = "https://github.com/pol-rivero/github-desktop-plus";
+    changelog = "https://github.com/pol-rivero/github-desktop-plus/releases";
+    license = lib.licenses.mit;
+    mainProgram = "github-desktop-plus";
+    platforms = lib.platforms.linux;
+  };
+}
