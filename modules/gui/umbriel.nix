@@ -155,6 +155,15 @@ let
           anchor = "bottom_right";
         };
       }
+      {
+        match.app_id = "^ene-client$";
+        match.title = "^ene-companion-pod$";
+        # Show the desktop through the speech bubble's transparent margins.
+        blur = false;
+        border_width = 0;
+        outer_border_width = 0;
+        shadow = false;
+      }
     ];
 
     # Electron reads the GTK theme at startup. Set it for the whole session so
