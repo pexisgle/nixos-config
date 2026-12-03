@@ -24,6 +24,9 @@
   home.username = "pexisgle";
   home.homeDirectory = "/home/pexisgle";
   home.stateVersion = "26.11";
+  # This flake tracks home-manager master, whose release.json lags
+  # nixpkgs-unstable across every release cut. Re-enable if it pins a release branch.
+  home.enableNixpkgsReleaseCheck = false;
   home.packages = with pkgs; [
     codex
     chatgpt
