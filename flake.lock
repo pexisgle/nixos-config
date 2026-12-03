@@ -370,7 +370,8 @@
         "nixpkgs": "nixpkgs",
         "serena": "serena",
         "skills-nix": "skills-nix",
-        "sops-nix": "sops-nix"
+        "sops-nix": "sops-nix",
+        "wayluse": "wayluse"
       }
     },
     "rust-overlay": {
@@ -526,6 +527,26 @@
       "original": {
         "owner": "pyproject-nix",
         "repo": "uv2nix",
+        "type": "github"
+      }
+    },
+    "wayluse": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1795965033,
+        "narHash": "sha256-xufW1FjlrtmHT4Hd/9USlO0/5ZwEt26/TRQR0PghZ1E=",
+        "owner": "nakasyou",
+        "repo": "wayluse",
+        "rev": "de84ec6bb75753bd9055b6f022b5114766541cda",
+        "type": "github"
+      },
+      "original": {
+        "owner": "nakasyou",
+        "repo": "wayluse",
         "type": "github"
       }
     }

@@ -57,6 +57,10 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
     skills-nix.url = "github:z1-0/skills-nix";
+    wayluse = {
+      url = "github:nakasyou/wayluse";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
   outputs =

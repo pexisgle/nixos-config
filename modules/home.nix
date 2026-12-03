@@ -12,6 +12,7 @@
     ./gui/noctalia.nix
     ./gui/theme.nix
     ./gui/umbriel.nix
+    ./gui/wayluse.nix
     ./gui/xdg.nix
     ./dev/agents.nix
     ./dev/shell.nix
