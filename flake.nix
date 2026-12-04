@@ -52,10 +52,6 @@
       url = "github:nix-community/NixOS-WSL/main";
       inputs.nixpkgs.follows = "nixpkgs";
     };
-    serena = {
-      url = "github:oraios/serena";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
     skills-nix.url = "github:z1-0/skills-nix";
     wayluse = {
       url = "github:nakasyou/wayluse";
@@ -93,7 +89,6 @@
         noctalia = prev.noctalia.overrideAttrs (old: {
           patches = (old.patches or [ ]) ++ [ ./packages/noctalia-dock-activate.patch ];
         });
-        serena = inputs.serena.packages.${final.stdenv.hostPlatform.system}.serena;
         strongswan = prev.strongswan.overrideAttrs (old: {
           configureFlags = old.configureFlags ++ [ "--enable-ikev1" ];
         });

@@ -24,7 +24,6 @@
     nixfmt
 
     gh
-    google-cloud-sdk
 
     mise
     bun
@@ -42,8 +41,6 @@
     jq
 
     just
-
-    serena
 
     zed-editor-fhs
     github-desktop
