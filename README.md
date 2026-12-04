@@ -29,7 +29,7 @@ modules/                  # 両ホスト共通
   hardware/amdgpu.nix
   dev/                    # shell / tools / agents（HM）
   apps/                   # デスクトップアプリ（HM、packages.nix）
-packages/                 # 自作・拡張パッケージ（deepseek-harness-desktop / dsh）
+packages/                 # 自作・拡張パッケージ（noctalia パッチなど）
 scripts/                  # update.sh / check-caches.sh
 secrets/                  # sops 暗号文（.sops.yaml はルート据え置き）
 .github/workflows/        # CI（cache / update）
@@ -133,7 +133,7 @@ nix run nixpkgs#cachix -- use pexisgle
 
 ### Numtide キャッシュ
 
-`numtide/llm-agents.nix` 由来のパッケージ（`chatgpt` / `dsh`）は `https://cache.numtide.com` から取得します。
+`numtide/llm-agents.nix` 由来のパッケージ（`chatgpt` / `claude-code` / `claude-desktop` / `t3code`）は `https://cache.numtide.com` から取得します。
 
 ### 上流キャッシュ
 
@@ -155,7 +155,7 @@ nix flake update
 
 Antigravity（Hub / CLI）は [Hy4ri/antigravity-flake](https://github.com/Hy4ri/antigravity-flake) Flake および nixpkgs から提供されているため、`nix flake update` で同時に最新版に更新されます。
 
-`chatgpt` / `dsh` は [numtide/llm-agents.nix](https://github.com/numtide/llm-agents.nix) から取得しており、同様に `nix flake update`（または `nix flake update llm-agents`）で更新されます。
+`chatgpt` / `claude-code` / `claude-desktop` / `t3code` は [numtide/llm-agents.nix](https://github.com/numtide/llm-agents.nix) から取得しており、同様に `nix flake update`（または `nix flake update llm-agents`）で更新されます。
 
 PRがマージされた後、ホスト側で `nixos-rebuild switch --flake .#pexisgle-desktop` (または laptop) を実行して反映してください。
 
