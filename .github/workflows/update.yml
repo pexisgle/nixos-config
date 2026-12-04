@@ -15,8 +15,6 @@ on:
         options:
           - all
           - flake
-          - pkgs
-          - github-desktop-plus
       dry_run:
         description: "Dry run (no commit, no PR)"
         required: false

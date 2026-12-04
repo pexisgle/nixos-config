@@ -53,7 +53,7 @@
     serena
 
     zed-editor-fhs
-    github-desktop-plus
+    github-desktop
     antigravity
     antigravity-cli
     dsh

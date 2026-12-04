@@ -29,8 +29,8 @@ modules/                  # 両ホスト共通
   hardware/amdgpu.nix
   dev/                    # shell / tools / agents（HM）
   apps/                   # デスクトップアプリ（HM、packages.nix）
-packages/                 # 自作・拡張パッケージ（github-desktop-plus / deepseek-harness-desktop / dsh）
-scripts/                  # update.sh / update-github-desktop-plus.sh / check-caches.sh
+packages/                 # 自作・拡張パッケージ（deepseek-harness-desktop / dsh）
+scripts/                  # update.sh / check-caches.sh
 secrets/                  # sops 暗号文（.sops.yaml はルート据え置き）
 .github/workflows/        # CI（cache / update）
 ```
@@ -113,7 +113,7 @@ Noctalia の設定は `modules/gui/noctalia.nix` が `~/.config/noctalia/config.
 
 ## バイナリキャッシュ
 
-自作・ローカル改変のある派生（`github-desktop-plus`、llm-agents 由来パッケージなど）は `cache.nixos.org` に存在しないため、リポジトリ所有の Cachix キャッシュで補います。
+自作・ローカル改変のある派生（llm-agents 由来パッケージなど）は `cache.nixos.org` に存在しないため、リポジトリ所有の Cachix キャッシュで補います。
 
 ### キャッシュリストの単一ソース
 

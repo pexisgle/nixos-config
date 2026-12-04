@@ -1,12 +1,10 @@
 #!/usr/bin/env bash
-# Wrapper for updating Nix flake inputs and custom packages.
-# Locally runs the same updaters that the GitHub Actions workflow uses.
+# Wrapper for updating Nix flake inputs.
+# Locally runs the same updater that the GitHub Actions workflow uses.
 #
 # Usage:
-#   ./scripts/update.sh                       # update everything (flake + all pkgs)
+#   ./scripts/update.sh                       # update all flake inputs
 #   ./scripts/update.sh flake                 # update flake.lock only
-#   ./scripts/update.sh pkgs                  # update all custom packages only
-#   ./scripts/update.sh github-desktop-plus   # update github-desktop-plus only
 #   FLAKE_INPUTS=nixpkgs ./scripts/update.sh flake   # update specific flake input
 #   DRY_RUN=1 ./scripts/update.sh             # preview only (discards changes after run)
 set -euo pipefail
@@ -33,41 +31,26 @@ run_flake() {
   fi
 }
 
-run_github_desktop_plus() {
-  log "Updating github-desktop-plus..."
-  "$script_dir/update-github-desktop-plus.sh"
-}
-
 case "$target" in
-  all)
+  all | flake)
     run_flake
-    run_github_desktop_plus
-    ;;
-  flake)
-    run_flake
-    ;;
-  pkgs)
-    run_github_desktop_plus
-    ;;
-  github-desktop-plus)
-    run_github_desktop_plus
     ;;
   *)
-    err "Unknown target: $target (use: all | flake | pkgs | github-desktop-plus)"
+    err "Unknown target: $target (use: all | flake)"
     exit 1
     ;;
 esac
 
 if [[ "$dry_run" == "1" ]]; then
   warn "DRY_RUN=1 — discarding updater-owned changes only"
-  git restore --staged --worktree -- flake.lock packages/github-desktop-plus.nix 2>/dev/null || true
+  git restore --staged --worktree -- flake.lock 2>/dev/null || true
   exit 0
 fi
 
-if [[ -n "$(git status --porcelain -- flake.lock packages/)" ]]; then
+if [[ -n "$(git status --porcelain -- flake.lock)" ]]; then
   log "Changes detected. Showing diff summary:"
-  git status --short -- flake.lock packages/
-  log "Review with: git diff -- flake.lock packages/"
+  git status --short -- flake.lock
+  log "Review with: git diff -- flake.lock"
   log "Commit with: git add -A && git commit -m 'chore: update'"
 else
   log "Nothing to update — already on latest."
