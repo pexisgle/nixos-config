@@ -1,13 +1,15 @@
-{ pkgs, lib, ... }:
+{ pkgs, ... }:
 
 {
-  boot.loader.systemd-boot.enable = lib.mkForce false;
   boot.loader.efi.canTouchEfiVariables = true;
 
-  boot.lanzaboote = {
+  # Limine signed with the sbctl keys in /var/lib/sbctl. With secureBoot,
+  # the module forces enrollConfig + panicOnChecksumMismatch, so the signed
+  # binary only boots a limine.conf whose hashes match the installed files.
+  boot.loader.limine = {
     enable = true;
-    pkiBundle = "/var/lib/sbctl";
-    configurationLimit = 5;
+    maxGenerations = 5;
+    secureBoot.enable = true;
   };
 
   boot.kernelPackages = pkgs.linuxPackages_latest;

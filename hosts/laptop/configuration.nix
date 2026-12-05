@@ -7,6 +7,13 @@
 
   networking.hostName = "pexisgle-laptop";
 
+  # Windows shares this ESP; Limine has no auto-detection, so chainload it.
+  boot.loader.limine.extraEntries = ''
+    /Windows
+      protocol: efi
+      path: boot():/EFI/Microsoft/Boot/bootmgfw.efi
+  '';
+
   services.tailscale = {
     enable = true;
     extraSetFlags = [ "--operator=pexisgle" ];

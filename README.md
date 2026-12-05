@@ -137,7 +137,7 @@ nix run nixpkgs#cachix -- use pexisgle
 
 ### 上流キャッシュ
 
-Numtide や Lanzaboote などの上流キャッシュは `flake.nix` の `nixConfig` と `modules/system/caches.nix` の両方に設定されています。CI（GitHub Actions）の Nix インストール時にも同一のリストが初期設定され、評価・ビルドの全段階で外部キャッシュを活用します。
+Numtide などの上流キャッシュは `flake.nix` の `nixConfig` と `modules/system/caches.nix` の両方に設定されています。CI（GitHub Actions）の Nix インストール時にも同一のリストが初期設定され、評価・ビルドの全段階で外部キャッシュを活用します。
 
 ## 更新
 
@@ -172,4 +172,4 @@ DRY_RUN=1 ./scripts/update.sh      # 変更を破棄して確認だけ
 
 - Home Manager は NixOS モジュールとして統合されています。
 - 共通設定を変更した場合、desktop / laptop の両方に影響します。
-- `lanzaboote` を使っているため、Secure Boot関連の運用は環境に合わせて確認してください（`/var/lib/sbctl` に PKI を保持）。
+- ブートローダーは Limine（`boot.loader.limine.secureBoot`）で、`/var/lib/sbctl` の鍵で署名しています。Secure Boot 関連の運用は環境に合わせて確認してください。
