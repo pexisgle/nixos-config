@@ -2,7 +2,7 @@
 
 {
   home.packages = with pkgs; [
-    floorp-bin
+    floorp
     google-chrome
 
     vesktop
@@ -14,11 +14,6 @@
     nautilus
     loupe
     papers
-    gnome-text-editor
     file-roller
-    gnome-calculator
-    mission-center
-    baobab
-    gnome-disk-utility
   ];
 }

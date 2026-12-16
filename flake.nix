@@ -51,6 +51,10 @@
       url = "github:nakasyou/wayluse";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    floorp-nix = {
+      url = "github:Floorp-Projects/Floorp-Nix";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
   outputs =
@@ -79,6 +83,7 @@
               commandLineArgs = "--ozone-platform=wayland --enable-wayland-ime";
             };
         t3code = inputs.llm-agents.packages.${final.stdenv.hostPlatform.system}.t3code;
+        floorp = inputs.floorp-nix.packages.${final.stdenv.hostPlatform.system}.floorp;
         noctalia = prev.noctalia.overrideAttrs (old: {
           patches = (old.patches or [ ]) ++ [ ./packages/noctalia-dock-activate.patch ];
         });

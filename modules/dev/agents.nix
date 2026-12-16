@@ -10,9 +10,8 @@
     enable = true;
     install = [
       "cli/cli@gh"
-      "netresearch/file-search-skill@file-search"
+      "lufox-digital/file-search-skill@file-search"
       "anthropics/skills@skill-creator"
-      "github/awesome-copilot@git-commit"
     ];
   };
 }
